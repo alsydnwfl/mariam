@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>مفاجأة حب — بتشغل أغنية تلقائي</title>
+<style>
+  :root{
+    --accent: #ff4d6d;
+    --glass: rgba(255,255,255,0.86);
+  }
+  html,body{height:100%;margin:0;font-family: "Noto Sans Arabic", "Segoe UI", system-ui, sans-serif;background:linear-gradient(180deg,#071022 0%, #0f1724 100%);color:#fff;direction:rtl}
+  /* lock screen */
+  .center-wrap{height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{
+    width:420px;max-width:95%;background:var(--glass);backdrop-filter: blur(8px);
+    border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.5);text-align:center;color:#0b1020;
+  }
+  h2{margin:0 0 6px 0;font-size:22px}
+  p.lead{margin:0 0 14px;color:#334155;font-size:14px}
+  input[type="password"]{width:100%;padding:12px;border-radius:10px;border:1px solid #e6e9ef;font-size:16px;box-sizing:border-box;text-align:center}
+  .btn{margin-top:12px;padding:10px 14px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-weight:700;cursor:pointer;width:100%}
+  .hint{margin-top:10px;font-size:13px;color:#475569}
+  .error{color:#b00020;margin-top:10px;display:none}
+  .row{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;flex-wrap:wrap}
+  .ghost{background:transparent;border:1px solid rgba(11,16,32,0.06);color:#0b1020;padding:8px 10px;border-radius:10px;cursor:pointer}
+  .file-label{display:inline-block;padding:8px 10px;border-radius:10px;background:#f0f2f6;color:#111;cursor:pointer;font-size:13px}
+
+  .shake{animation:shake .6s}
+  @keyframes shake{0%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}100%{transform:translateX(0)}}
+
+  /* secret page */
+  #secretPage{position:fixed;inset:0;display:none;align-items:center;justify-content:center;overflow:hidden;background-size:cover;background-position:center center}
+  #secretPage::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg, rgba(0,0,0,0.18), rgba(0,0,0,0.45));pointer-events:none}
+  .secret-content{position:relative;z-index:6;text-align:center;padding:28px;border-radius:14px;max-width:980px;margin:0 16px}
+  .title{font-size:48px;margin:0 0 6px 0;font-weight:900;letter-spacing:1px;text-shadow:0 10px 30px rgba(0,0,0,0.5)}
+  .subtitle{font-size:18px;margin:0 0 16px 0;color:rgba(255,255,255,0.95)}
+  .love-box{background:rgba(255,255,255,0.06);padding:16px;border-radius:12px;display:inline-block;max-width:760px}
+  .controls{position:fixed;left:14px;bottom:14px;z-index:9;display:flex;gap:8px;flex-wrap:wrap}
+  .controls button{padding:8px 10px;border-radius:10px;border:0;background:rgba(255,255,255,0.12);color:#fff;cursor:pointer}
+
+  /* hearts, confetti, smoke */
+  .hearts{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+  .heart{position:absolute;bottom:-10%;font-size:20px;opacity:0;transform:translateY(0) scale(1);text-shadow:0 4px 8px rgba(0,0,0,0.25)}
+  .confetti{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+  .smoke-layer{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0.18;background:radial-gradient(circle at 10% 20%, rgba(255,255,255,0.06), transparent 12%),radial-gradient(circle at 80% 80%, rgba(255,255,255,0.03), transparent 8%)}
+
+  /* second page */
+  #secondPage{position:fixed;inset:0;display:none;align-items:center;justify-content:center;overflow:auto;background:#071024;color:#fff;padding:20px}
+  .second-card{max-width:980px;width:100%;border-radius:14px;padding:18px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));box-shadow:0 10px 40px rgba(2,6,23,0.6)}
+  .bg-preview{width:100%;height:360px;border-radius:12px;background-size:cover;background-position:center;margin-bottom:14px}
+
+  /* toast for autoplay block */
+  .toast{
+    position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:rgba(0,0,0,0.7);color:#fff;padding:10px 14px;border-radius:10px;z-index:20;display:none;
+  }
+
+  @media (max-width:520px){
+    .card{padding:16px}
+    .title{font-size:32px}
+    .secret-content{padding:18px}
+    .bg-preview{height:220px}
+  }
+</style>
+</head>
+<body>
+
+<!-- audio element: استخدم اسم الملف كما هو في نفس المجلد -->
+<audio id="bgAudio" src="Albumaty.Com_twwlyt_alhb_gany.mp3" preload="auto" loop playsinline></audio>
+
+<!-- LOCK SCREEN -->
+<div id="lock" class="center-wrap" aria-hidden="false">
+  <div class="card" id="lockCard" role="dialog" aria-label="أدخل كلمة السر">
+    <h2>أدخل كلمة السر</h2>
+    <p class="lead">اضغط "موافقة" للوصول للمفاجأة</p>
+
+    <input id="pw" type="password" inputmode="text" placeholder="كلمة السر" aria-label="كلمة السر" />
+    <button id="okBtn" class="btn" aria-label="موافقة">موافقة</button>
+
+    <div class="hint">أدخل كلمة السر الصحيحة للمتابعة</div>
+    <div id="err" class="error" role="alert">كلمة السر خاطئة — حاول مرة أخرى.</div>
+
+    <hr style="margin:14px 0;border:none;border-top:1px solid rgba(11,16,32,0.04)">
+
+    <div style="margin-top:8px">
+      <label class="file-label">رفع خلفية خاصة
+        <input id="bgFile" type="file" accept="image/*" style="display:none" />
+      </label>
+      <div style="margin-top:8px;font-size:13px;color:#54607a">يمكنك رفع صورة لتكون خلفية المفاجأة.</div>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <button id="changePassBtn" class="ghost" title="تغيير كلمة السر">تغيير كلمة السر</button>
+      <button id="setPassBtn" class="ghost" title="اضبط كلمة السر يدوياً">ضبط كلمة السر يدوياً</button>
+    </div>
+    <div style="margin-top:8px;font-size:12px;color:#64748b">ملاحظة: كلمة السر الافتراضية مخزنة داخل الكود.</div>
+  </div>
+</div>
+
+<!-- SECRET PAGE -->
+<div id="secretPage" aria-hidden="true" role="region" aria-label="المفاجأة">
+  <div class="smoke-layer"></div>
+  <div class="hearts" id="heartsContainer"></div>
+  <div class="confetti" id="confettiContainer"></div>
+
+  <div class="secret-content" role="main">
+    <div class="title" id="mainTitle">بحبك يا مريم ❤️</div>
+    <div class="subtitle" id="mainSubtitle">إلى أجمل قلب وأحنّ روح — هذه المفاجأة مقدَّمة لكِ بنعومة وحب.</div>
+
+    <div class="love-box" id="loveBox">
+      <p style="margin:0 0 8px 0;font-size:16px;line-height:1.6">
+        .انتي اجمل واحن حد ف الدنيا انتي انتى أحلي حاجه ف حياتي انتى الوحيده بتهوني عليا كل حاجه انتي الوحيده الي اقفه معايا وجمبى في اي حاجه فى كل قت انتى تُستاهلي كل حاجه حلوه وكل كلمه تجد كل يوم تبقي بنسبالي احلي حاجه بحبك أوي بحب حنيتك وبحب ليا ربنا خليكي ليا وتفضلي طول العمر
+سندي وصاحبة عمري
+      </p>
+      <p style="margin:0;font-size:15px;opacity:0.95">
+        بكفي إنك موجودة — وحياة بلاكي مالهاش طعم. بحبك جداً وأكتر. 💖
+      </p>
+    </div>
+
+    <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button id="toSecond" class="btn" style="width:auto;padding:10px 16px">التالي — صفحة خاصة</button>
+      <button id="toggleMusic" class="ghost" style="width:auto">إيقاف/تشغيل الموسيقى</button>
+      <button id="changeBgBtn" class="ghost" style="width:auto">تغيير الخلفية</button>
+      <button id="downloadBgBtn" class="ghost" style="width:auto">حفظ الخلفية</button>
+      <button id="backBtn" class="ghost" style="width:auto">رجوع</button>
+    </div>
+  </div>
+
+  <div class="controls" aria-hidden="true">
+    <button id="smallPause" title="إيقاف/تشغيل">🔊</button>
+  </div>
+</div>
+
+<!-- SECOND PAGE -->
+<div id="secondPage" aria-hidden="true">
+  <div class="second-card">
+    <h2 style="margin-top:4px;margin-bottom:8px">رسالة خاصة وصورة</h2>
+    <div id="bgPreview" class="bg-preview" role="img" aria-label="معاينة الخلفية"></div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+      <label class="file-label">رفع صورة للصفحة الثانية
+        <input id="secondFile" type="file" accept="image/*" style="display:none" />
+      </label>
+      <button id="setUrlBtn" class="ghost">وضع رابط للصورة</button>
+      <button id="backToSecret" class="ghost">رجوع لصفحة الحب</button>
+    </div>
+
+    <div style="background:rgba(255,255,255,0.03);padding:12px;border-radius:10px">
+      <h3 style="margin:0 0 8px 0">نص إضافي من عندي</h3>
+      <p style="margin:0;line-height:1.6;color:#cbd5e1">
+        يا نور عيني، كل لحظة معاكِ أحلى من اللي قبلها. اتمنى تكوني سعيدة وتقبلي مني هذه الهديّة الصغيرة التي تحمل كل مشاعري.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- toast -->
+<div id="toast" class="toast">المتصفح منع التشغيل التلقائي — اضغط تشغيل إذا لم تسمع الصوت.</div>
+
+<script>
+/* ============================
+   إعدادات عامة
+   يمكنك تغيير كلمة السر هنا مباشرة لو رغبت:
+   ============================ */
+let PASSWORD = '13102025'; // لو حبيت تغيّرها غيّر القيمة هنا
+/* ============================ */
+
+const pwInput = document.getElementById('pw');
+const okBtn = document.getElementById('okBtn');
+const err = document.getElementById('err');
+const lock = document.getElementById('lock');
+const lockCard = document.getElementById('lockCard');
+
+const secretPage = document.getElementById('secretPage');
+const heartsContainer = document.getElementById('heartsContainer');
+const confettiContainer = document.getElementById('confettiContainer');
+const changePassBtn = document.getElementById('changePassBtn');
+const setPassBtn = document.getElementById('setPassBtn');
+const bgFile = document.getElementById('bgFile');
+const changeBgBtn = document.getElementById('changeBgBtn');
+const downloadBgBtn = document.getElementById('downloadBgBtn');
+const backBtn = document.getElementById('backBtn');
+const toggleMusic = document.getElementById('toggleMusic');
+const smallPause = document.getElementById('smallPause');
+const toSecond = document.getElementById('toSecond');
+
+const secondPage = document.getElementById('secondPage');
+const bgPreview = document.getElementById('bgPreview');
+const secondFile = document.getElementById('secondFile');
+const setUrlBtn = document.getElementById('setUrlBtn');
+const backToSecret = document.getElementById('backToSecret');
+const toast = document.getElementById('toast');
+
+const audio = document.getElementById('bgAudio');
+
+let chosenBgDataURL = null;
+let musicPlaying = false;
+
+/* ---------- Utilities ---------- */
+function el(tag, cls){ const e = document.createElement(tag); if(cls) e.className=cls; return e; }
+function randBetween(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+
+/* ---------- Password handlers ---------- */
+function showError(){
+  err.style.display = 'block';
+  lockCard.classList.remove('shake'); void lockCard.offsetWidth;
+  lockCard.classList.add('shake');
+  setTimeout(()=> err.style.display = 'none', 2200);
+}
+
+function openIfCorrect(){
+  if(pwInput.value.trim() === PASSWORD){
+    enterSecret();
+  } else showError();
+}
+okBtn.addEventListener('click', openIfCorrect);
+pwInput.addEventListener('keydown', e=> { if(e.key === 'Enter') openIfCorrect(); });
+
+/* change password via prompt (user-friendly) */
+changePassBtn.addEventListener('click', ()=>{
+  const current = prompt('أدخل كلمة السر الحالية لتغييرها:');
+  if(current === null) return;
+  if(current !== PASSWORD){ alert('كلمة السر الحالية غير صحيحة.'); return; }
+  const np = prompt('أدخل كلمة السر الجديدة:');
+  if(np === null) return;
+  if(np.trim() === ''){ alert('كلمة السر لا يمكن أن تكون فارغة.'); return; }
+  PASSWORD = np;
+  alert('تم تغيير كلمة السر بنجاح.');
+});
+
+/* quick set (يسمح للمستخدم بتعيين بدون التحقق) */
+setPassBtn.addEventListener('click', ()=>{
+  const np = prompt('ادخل كلمة السر الجديدة (سيتم تعيينها فوراً دون تحقق):');
+  if(np === null) return;
+  if(np.trim()===''){ alert('غير مسموح بكلمة سر فارغة'); return; }
+  PASSWORD = np;
+  alert('تم تعيين كلمة السر الجديدة.');
+});
+
+/* ---------- Background upload ---------- */
+bgFile.addEventListener('change', e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    chosenBgDataURL = ev.target.result;
+    if(secretPage.style.display === 'flex') {
+      secretPage.style.backgroundImage = `url("${chosenBgDataURL}")`;
+    }
+    bgPreview.style.backgroundImage = `url("${chosenBgDataURL}")`;
+  };
+  reader.readAsDataURL(f);
+});
+
+/* change bg from secret controls */
+changeBgBtn.addEventListener('click', ()=> bgFile.click());
+
+/* download background (if present) */
+function downloadDataURL(dataURL, filename='background.png'){
+  const a = document.createElement('a');
+  a.href = dataURL;
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+downloadBgBtn.addEventListener('click', ()=>{
+  if(!chosenBgDataURL){ alert('لا توجد خلفية مرفوعة حالياً.'); return; }
+  downloadDataURL(chosenBgDataURL, 'background.png');
+});
+
+/* ---------- Enter secret page ---------- */
+function enterSecret(){
+  // hide lock, show secret
+  lock.style.display = 'none';
+  secretPage.style.display = 'flex';
+  secretPage.setAttribute('aria-hidden','false');
+
+  // set background
+  if(chosenBgDataURL) secretPage.style.backgroundImage = `url("${chosenBgDataURL}")`;
+  else secretPage.style.backgroundImage = 'linear-gradient(135deg,#ff9bb3 0%, #ffb3d1 50%, #ffd6e8 100%)';
+
+  // spawn effects
+  spawnHearts(50);
+  spawnConfetti(60);
+  pulseSmoke();
+
+  // try autoplay audio (user requested تشغيل تلقائي)
+  playAudioAuto();
+}
+
+/* ---------- Back to lock ---------- */
+backBtn.addEventListener('click', ()=>{
+  stopAudio();
+  heartsContainer.innerHTML = '';
+  confettiContainer.innerHTML = '';
+  secretPage.style.display = 'none';
+  lock.style.display = 'flex';
+  pwInput.value = '';
+  pwInput.focus();
+});
+
+/* ---------- Hearts animation ---------- */
+function spawnHearts(count){
+  for(let i=0;i<count;i++) createHeart(i);
+  // continue to spawn a few hearts periodically
+  let extra = 0;
+  const t = setInterval(()=>{
+    if(secretPage.style.display !== 'flex'){ clearInterval(t); return; }
+    createHeart(1000+extra++);
+    if(extra>80) extra=0;
+  }, 600);
+}
+
+function createHeart(seed){
+  const d = el('div','heart');
+  const heartChars = ['❤','❣','💖','💘','💕','💝'];
+  d.innerText = heartChars[Math.floor(Math.random()*heartChars.length)];
+  const size = randBetween(16,60);
+  d.style.fontSize = size+'px';
+  const left = Math.random()*100;
+  d.style.left = left+'%';
+  d.style.opacity = (Math.random()*0.6+0.3).toFixed(2);
+
+  const colorPal = ['#ff5c7c','#ffb3c7','#ffd6e8','#ff7aa2','#ff4d6d','#ffd1e6'];
+  d.style.color = colorPal[Math.floor(Math.random()*colorPal.length)];
+
+  heartsContainer.appendChild(d);
+
+  const drift = randBetween(-60,60);
+  const rise = randBetween(420,900); // how far up in vh
+  const duration = randBetween(5000, 12000);
+  const delay = randBetween(0,1200);
+
+  d.animate([
+    { transform: `translateY(0) translateX(0) scale(${(Math.random()*0.3)+0.9})`, opacity: 0 },
+    { transform: `translateY(-${rise}vh) translateX(${drift}px) scale(1.05)`, opacity: 1 },
+    { transform: `translateY(-${rise+200}vh) translateX(${drift*1.5}px) scale(0.95)`, opacity: 0 }
+  ], { duration, iterations:1, easing:'cubic-bezier(.2,.8,.2,1)', delay });
+
+  setTimeout(()=> { if(d && d.parentNode) d.parentNode.removeChild(d); }, duration + delay + 80 );
+}
+
+/* ---------- Confetti (colored rectangles) ---------- */
+function spawnConfetti(count){
+  for(let i=0;i<count;i++) createConfetti(i);
+  // keep spawning little confetti
+  let cnt=0;
+  const t = setInterval(()=>{
+    if(secretPage.style.display !== 'flex'){ clearInterval(t); return; }
+    createConfetti(2000+cnt++);
+    if(cnt>80) cnt=0;
+  }, 500);
+}
+function createConfetti(seed){
+  const elc = el('div'); elc.className='confetti-item';
+  const w = randBetween(6,14), h = randBetween(8,22);
+  elc.style.width = w+'px'; elc.style.height = h+'px';
+  elc.style.position = 'absolute';
+  elc.style.left = Math.random()*100+'%';
+  elc.style.bottom = '-10%';
+  const colors = ['#FFD166','#06D6A0','#EF476F','#118AB2','#8338EC','#FFB4A2'];
+  elc.style.background = colors[Math.floor(Math.random()*colors.length)];
+  elc.style.opacity = (Math.random()*0.6+0.4).toFixed(2);
+  elc.style.transform = `rotate(${randBetween(0,360)}deg)`;
+  confettiContainer.appendChild(elc);
+
+  const drift = randBetween(-120,120);
+  const rise = randBetween(300,800);
+  const duration = randBetween(4000,10000);
+  const delay = randBetween(0,900);
+
+  elc.animate([
+    { transform: `translateY(0px) translateX(0px) rotate(${randBetween(0,360)}deg)`, opacity: 0 },
+    { transform: `translateY(-${rise}vh) translateX(${drift}px) rotate(${randBetween(180,720)}deg)`, opacity: 1 },
+    { transform: `translateY(-${rise+200}vh) translateX(${drift*1.5}px) rotate(${randBetween(360,1080)}deg)`, opacity: 0 }
+  ], { duration, iterations:1, easing:'cubic-bezier(.2,.8,.2,1)', delay });
+
+  setTimeout(()=> { if(elc && elc.parentNode) elc.parentNode.removeChild(elc); }, duration + delay + 80);
+}
+
+/* ---------- Smoke pulse ---------- */
+function pulseSmoke(){
+  const smoke = document.querySelector('.smoke-layer');
+  if(!smoke) return;
+  smoke.animate([{ opacity:0.08 }, { opacity:0.16 }, { opacity:0.06 }, { opacity:0.12 }, { opacity:0.08 }], { duration:7000, iterations:3, easing:'ease-in-out' });
+}
+
+/* ---------- Audio controls (autoplay attempt) ---------- */
+async function playAudioAuto(){
+  if(!audio) return;
+  try{
+    // set volume gentle
+    audio.volume = 0.7;
+    // try to play (autoplay may be blocked by browser; we catch it)
+    const playPromise = audio.play();
+    if(playPromise !== undefined){
+      await playPromise;
+      musicPlaying = true;
+      updateMusicButtons();
+    }
+  }catch(err){
+    // autoplay blocked: show toast and keep audio paused until user clicks
+    musicPlaying = false;
+    updateMusicButtons();
+    showToast('المتصفح منع التشغيل التلقائي — اضغط "إيقاف/تشغيل الموسيقى" لتشغيلها.');
+    // show a visible play button state
+  }
+}
+
+function stopAudio(){
+  if(!audio) return;
+  try{ audio.pause(); audio.currentTime = 0; }catch(e){}
+  musicPlaying = false;
+  updateMusicButtons();
+}
+
+function toggleAudio(){
+  if(!audio) return;
+  if(audio.paused){
+    audio.play().then(()=> {
+      musicPlaying = true;
+      updateMusicButtons();
+    }).catch(()=> {
+      musicPlaying = false;
+      updateMusicButtons();
+      showToast('المتصفح منع التشغيل التلقائي — يرجى التفاعل لتشغيل الصوت.');
+    });
+  } else {
+    audio.pause();
+    musicPlaying = false;
+    updateMusicButtons();
+  }
+}
+
+function updateMusicButtons(){
+  toggleMusic.textContent = audio && !audio.paused ? 'إيقاف الموسيقى' : 'تشغيل الموسيقى';
+  smallPause.textContent = audio && !audio.paused ? '🔊' : '🔈';
+}
+
+/* toggle buttons */
+toggleMusic.addEventListener('click', toggleAudio);
+smallPause.addEventListener('click', toggleAudio);
+
+/* ---------- SECOND PAGE (صورة + نص) ---------- */
+toSecond.addEventListener('click', ()=>{
+  secretPage.style.display = 'none';
+  secondPage.style.display = 'flex';
+  if(chosenBgDataURL) bgPreview.style.backgroundImage = `url("${chosenBgDataURL}")`;
+  else bgPreview.style.backgroundImage = 'linear-gradient(135deg,#ff9bb3 0%, #ffb3d1 50%)';
+});
+backToSecret.addEventListener('click', ()=>{
+  secondPage.style.display = 'none';
+  secretPage.style.display = 'flex';
+});
+
+secondFile.addEventListener('change', e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    const url = ev.target.result;
+    bgPreview.style.backgroundImage = `url("${url}")`;
+  };
+  reader.readAsDataURL(f);
+});
+
+setUrlBtn.addEventListener('click', ()=>{
+  const url = prompt('ضع رابط الصورة (URL):');
+  if(!url) return;
+  bgPreview.style.backgroundImage = `url("${url}")`;
+});
+
+/* ---------- helper: save current secret background from preview ---------- */
+downloadBgBtn.addEventListener('click', ()=>{
+  if(!chosenBgDataURL){ alert('لا توجد خلفية مرفوعة حالياً لتحميلها.'); return; }
+  downloadDataURL(chosenBgDataURL, 'background.png');
+});
+
+/* toast helper */
+function showToast(msg, ms=4500){
+  toast.textContent = msg;
+  toast.style.display = 'block';
+  setTimeout(()=> { toast.style.display = 'none'; }, ms);
+}
+
+/* accessibility: focus */
+pwInput.focus();
+
+</script>
+</body>
+</html>
